@@ -1,0 +1,204 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String    @id @default(uuid())
+  email            String    @unique
+  password         String
+  fullName         String?
+  phoneNo          String?
+  role             Role      @default(STUDENT)
+  refreshToken     String?
+  emailVerified    Boolean   @default(false)
+  forgetPass       Boolean   @default(false)
+  forgetPassExpiry DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  emailVerification EmailVerification?
+
+  @@map("users")
+}
+
+model EmailVerification {
+  id        String   @id @default(cuid())
+  email     String
+  otp       String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String @unique
+
+  @@index([email])
+  @@map("email_verifications")
+}
+
+model Modules {
+  id          String   @id @default(cuid())
+  module_name String
+  module_rank Int      @unique
+  module_img  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  readings      Readings[]
+  mockQuestions MockQuestions[]
+
+  @@map("modules")
+}
+
+model Readings {
+  id           String   @id @default(cuid())
+  reading_name String
+  reading_rank Int
+  reading_img  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  los Los[]
+
+  module   Modules @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  moduleId String
+
+  @@unique([moduleId, reading_rank])
+  @@index([moduleId])
+  @@map("readings")
+}
+
+model Los {
+  id        String   @id @default(cuid())
+  los_name  String
+  los_rank  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subtopic SubTopic[]
+
+  reading   Readings @relation(fields: [readingId], references: [id], onDelete: Cascade)
+  readingId String
+
+  @@unique([readingId, los_rank])
+  @@map("los")
+}
+
+model SubTopic {
+  id             String   @id @default(cuid())
+  subtopic_name  String
+  subtopic_rank  Int
+  notes_file_key String   @default("legacy/placeholder.pdf")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  practiceQuestions  PracticeQuestions[]
+  examLevelQuestions ExamLevelQuestions[]
+
+  los   Los    @relation(fields: [losId], references: [id], onDelete: Cascade)
+  losId String
+
+  @@unique([losId, subtopic_rank])
+  @@map("subtopics")
+}
+
+model PracticeQuestions {
+  id             String     @id @default(cuid())
+  question       Json
+  options        Json
+  difficulty     Difficulty @default(LEVEL_1)
+  correct_option String[]
+  explanation    String
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  subTopic   SubTopic @relation(fields: [subTopicId], references: [id], onDelete: Cascade)
+  subTopicId String
+
+  @@index([subTopicId])
+  @@map("practice_questions")
+}
+
+model ExamLevelQuestions {
+  id             String     @id @default(cuid())
+  question       Json
+  options        Json
+  difficulty     Difficulty @default(LEVEL_1)
+  correct_option String[]
+  explanation    String
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  subTopic   SubTopic @relation(fields: [subTopicId], references: [id], onDelete: Cascade)
+  subTopicId String
+
+  @@index([subTopicId])
+  @@map("exam_level_questions")
+}
+
+model MockExam {
+  id             String   @id @default(cuid())
+  mock_exam_name String
+  paper          Paper
+  max_time_sec   Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  mockQuestions MockQuestions[]
+
+  @@map("mock_exam")
+}
+
+model MockQuestions {
+  id             String   @id @default(cuid())
+  question       Json
+  options        Json
+  correct_option String[]
+  explanation    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  mockExam   MockExam @relation(fields: [mockExamId], references: [id], onDelete: Cascade)
+  mockExamId String
+
+  module   Modules @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  moduleId String
+
+  @@index([mockExamId])
+  @@index([moduleId])
+  @@map("mock_questions")
+}
+
+enum Paper {
+  PAPER_1
+  PAPER_2
+}
+
+enum Difficulty {
+  LEVEL_1
+  LEVEL_2
+  LEVEL_3
+  LEVEL_4
+  LEVEL_5
+  LEVEL_6
+  LEVEL_7
+  LEVEL_8
+  LEVEL_9
+  LEVEL_10
+}
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+  ADMIN
+}
